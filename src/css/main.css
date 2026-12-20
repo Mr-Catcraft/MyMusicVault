@@ -1,0 +1,248 @@
+@import url("./themes.css");
+@import url("./layout.css");
+@import url("./library.css");
+@import url("./player.css");
+
+:root {
+    --sidebar-width: 222px;
+    --titlebar-height: 40px;
+    --player-height: 102px;
+
+    --radius-small: 8px;
+    --radius-medium: 12px;
+    --radius-large: 18px;
+
+    --transition: 150ms ease;
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+html,
+body {
+    width: 100%;
+    height: 100%;
+
+    margin: 0;
+    padding: 0;
+
+    overflow: hidden;
+}
+
+body {
+    background: var(--background);
+    color: var(--text);
+
+    font-family:
+        Inter,
+        "Segoe UI",
+        system-ui,
+        sans-serif;
+
+    font-size: 14px;
+
+    user-select: none;
+
+    -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+p {
+    margin: 0;
+}
+
+button,
+input,
+select {
+    font: inherit;
+}
+
+button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 0;
+
+    border: 0;
+    outline: none;
+
+    background: transparent;
+    color: inherit;
+
+    cursor: pointer;
+
+    transition:
+        background-color var(--transition),
+        color var(--transition),
+        transform var(--transition),
+        opacity var(--transition);
+}
+
+button:disabled {
+    cursor: default;
+    opacity: 0.4;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+}
+
+button:active:not(:disabled) {
+    transform: scale(0.96);
+}
+
+input {
+    user-select: text;
+}
+
+svg {
+    display: block;
+    flex-shrink: 0;
+
+    width: 20px;
+    height: 20px;
+
+    pointer-events: none;
+}
+
+[data-icon] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.icon-button {
+    width: 36px;
+    height: 36px;
+
+    flex-shrink: 0;
+
+    border-radius: 10px;
+
+    color: var(--secondary);
+}
+
+.icon-button:hover {
+    background: var(--hover);
+    color: var(--text);
+}
+
+.icon-button.active {
+    color: var(--accent);
+}
+
+.primary-button,
+.secondary-button {
+    min-height: 42px;
+
+    padding: 0 20px;
+
+    gap: 9px;
+
+    border-radius: var(--radius-medium);
+
+    font-size: 13px;
+    font-weight: 650;
+}
+
+.primary-button {
+    background: var(--accent);
+    color: var(--accent-text);
+}
+
+.primary-button:hover {
+    background: var(--accent-hover);
+}
+
+.secondary-button {
+    background: var(--hover);
+    color: var(--text);
+}
+
+.secondary-button:hover {
+    background: var(--selected);
+}
+
+.primary-button svg {
+    width: 17px;
+    height: 17px;
+}
+
+::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 20px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: var(--muted);
+}
+
+.notification {
+    position: fixed;
+
+    right: 24px;
+    bottom: calc(var(--player-height) + 20px);
+
+    z-index: 100;
+
+    max-width: min(420px, 80vw);
+
+    padding: 14px 18px;
+
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+
+    background: var(--surface);
+    color: var(--text);
+
+    border-radius: 12px;
+
+    overflow-wrap: anywhere;
+
+    box-shadow: 0 10px 35px #0002;
+
+    animation: notification-in 180ms ease;
+}
+
+@keyframes notification-in {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation: none !important;
+        transition: none !important;
+    }
+}

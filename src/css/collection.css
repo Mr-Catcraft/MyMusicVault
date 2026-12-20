@@ -1,0 +1,833 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+
+/* ==========================================
+   MusicVault Collection UI
+========================================== */
+
+.workspace {
+    display: flex;
+    flex-direction: column;
+
+    min-width: 0;
+    min-height: 0;
+
+    overflow: hidden;
+}
+
+.workspace > .library-page {
+    flex: 1;
+
+    min-height: 0;
+    min-width: 0;
+}
+
+.scroll-page {
+    flex: 1;
+
+    min-width: 0;
+    min-height: 0;
+
+    overflow-y: auto;
+    overflow-x: hidden;
+
+    padding: 25px 7px 35px 0;
+}
+
+.topbar {
+    flex-shrink: 0;
+}
+
+#back-button {
+    font-size: 22px;
+}
+
+/* ==========================================
+   Sidebar
+========================================== */
+
+.sidebar {
+    padding-top: 19px;
+}
+
+.brand {
+    margin-bottom: 23px;
+}
+
+.sidebar-scroll {
+    flex: 1;
+
+    min-height: 0;
+
+    overflow-x: hidden;
+    overflow-y: auto;
+
+    padding-right: 3px;
+}
+
+.sidebar .nav-item {
+    height: 39px;
+
+    gap: 11px;
+
+    font-size: 13px;
+}
+
+.sidebar .navigation {
+    gap: 3px;
+}
+
+.sidebar-bottom {
+    flex-shrink: 0;
+
+    padding-top: 12px;
+}
+
+.nav-symbol {
+    width: 20px;
+
+    display: inline-flex;
+
+    align-items: center;
+    justify-content: center;
+
+    flex-shrink: 0;
+
+    font-size: 19px;
+
+    line-height: 1;
+}
+
+.nav-label {
+    overflow: hidden;
+
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.playlist-heading {
+    display: flex;
+
+    align-items: center;
+    justify-content: space-between;
+
+    margin-top: 22px;
+    margin-bottom: 7px;
+}
+
+.playlist-heading .section-label {
+    margin: 0 12px;
+}
+
+.playlist-heading .icon-button {
+    width: 29px;
+    height: 29px;
+
+    font-size: 22px;
+}
+
+.sidebar .count {
+    font-size: 11px;
+}
+
+/* ==========================================
+   Home
+========================================== */
+
+.home-heading {
+    display: flex;
+
+    justify-content: space-between;
+    align-items: flex-end;
+
+    margin-bottom: 25px;
+}
+
+.home-heading p {
+    margin-top: 8px;
+
+    color: var(--secondary);
+
+    font-size: 13px;
+}
+
+.home-hero {
+    position: relative;
+
+    display: flex;
+
+    align-items: center;
+
+    min-height: 224px;
+
+    padding: 28px;
+
+    gap: 29px;
+
+    overflow: hidden;
+
+    border: 1px solid var(--border);
+    border-radius: 22px;
+
+    background: var(--surface);
+
+    background-image:
+        linear-gradient(
+            115deg,
+            var(--selected),
+            transparent 80%
+        );
+}
+
+.hero-artwork {
+    flex-shrink: 0;
+
+    width: 165px;
+    height: 165px;
+
+    border-radius: 16px;
+
+    box-shadow: 0 12px 30px #0002;
+}
+
+.hero-info {
+    min-width: 0;
+
+    flex: 1;
+}
+
+.hero-info h2 {
+    font-size: clamp(23px, 3vw, 35px);
+
+    font-weight: 700;
+
+    letter-spacing: -1px;
+
+    overflow: hidden;
+
+    white-space: nowrap;
+
+    text-overflow: ellipsis;
+}
+
+.hero-info p {
+    margin-top: 9px;
+
+    font-size: 14px;
+
+    color: var(--secondary);
+
+    overflow: hidden;
+
+    white-space: nowrap;
+
+    text-overflow: ellipsis;
+}
+
+.hero-info .primary-button {
+    margin-top: 22px;
+}
+
+.section-heading {
+    display: flex;
+
+    align-items: center;
+    justify-content: space-between;
+
+    margin: 29px 0 17px;
+}
+
+.section-heading h2 {
+    font-size: 20px;
+
+    font-weight: 650;
+
+    letter-spacing: -0.5px;
+}
+
+.text-button {
+    padding: 7px 9px;
+
+    border-radius: 7px;
+
+    color: var(--accent);
+
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.text-button:hover {
+    background: var(--selected);
+}
+
+/* ==========================================
+   Cards
+========================================== */
+
+.collection-grid {
+    display: grid;
+
+    grid-template-columns:
+        repeat(
+            auto-fill,
+            minmax(142px, 1fr)
+        );
+
+    gap: 22px 16px;
+}
+
+.home-grid {
+    grid-template-columns:
+        repeat(5, minmax(0, 1fr));
+
+    gap: 15px;
+}
+
+.collection-card {
+    display: flex;
+
+    flex-direction: column;
+
+    align-items: stretch;
+    justify-content: flex-start;
+
+    text-align: left;
+
+    min-width: 0;
+
+    padding: 10px;
+
+    border-radius: 14px;
+
+    color: var(--text);
+
+    transition:
+        background-color 150ms ease,
+        transform 150ms ease;
+}
+
+.collection-card:hover {
+    background: var(--surface);
+
+    transform: translateY(-3px);
+}
+
+.collection-card:active:not(:disabled) {
+    transform: translateY(0);
+}
+
+.card-artwork {
+    width: 100%;
+
+    aspect-ratio: 1;
+
+    border-radius: 12px;
+
+    margin-bottom: 12px;
+}
+
+.collection-card.artist .card-artwork {
+    border-radius: 50%;
+}
+
+.collection-card strong,
+.collection-card small {
+    display: block;
+
+    overflow: hidden;
+
+    white-space: nowrap;
+
+    text-overflow: ellipsis;
+}
+
+.collection-card strong {
+    font-size: 14px;
+
+    font-weight: 600;
+}
+
+.collection-card small {
+    margin-top: 6px;
+
+    font-size: 12px;
+
+    color: var(--secondary);
+}
+
+.grid-heading {
+    display: flex;
+
+    align-items: center;
+    justify-content: space-between;
+
+    margin-bottom: 25px;
+}
+
+/* ==========================================
+   Artwork
+========================================== */
+
+.artwork {
+    position: relative;
+
+    display: flex;
+
+    align-items: center;
+    justify-content: center;
+
+    overflow: hidden;
+
+    background:
+        linear-gradient(
+            145deg,
+            var(--cover-start, var(--selected)),
+            var(--cover-end, var(--surface))
+        );
+}
+
+.artwork > img {
+    position: absolute;
+
+    inset: 0;
+
+    width: 100%;
+    height: 100%;
+
+    object-fit: cover;
+
+    display: block;
+}
+
+.artwork > svg {
+    width: 43%;
+    height: 43%;
+
+    color: #ffffffa8;
+}
+
+.artwork.has-image > svg {
+    opacity: 0;
+}
+
+/* ==========================================
+   Library toolbar
+========================================== */
+
+.library-heading {
+    flex-shrink: 0;
+
+    gap: 14px;
+}
+
+.collection-heading-info {
+    min-width: 0;
+
+    flex: 1;
+}
+
+.collection-heading-info h1 {
+    overflow: hidden;
+
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.heading-actions {
+    display: flex;
+
+    align-items: center;
+
+    gap: 8px;
+
+    flex-shrink: 0;
+}
+
+.collection-toolbar {
+    display: flex;
+
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 10px;
+
+    margin-bottom: 14px;
+
+    flex-shrink: 0;
+}
+
+.toolbar-left {
+    display: flex;
+
+    gap: 9px;
+
+    align-items: center;
+}
+
+.toolbar-left select {
+    min-width: 0;
+
+    height: 36px;
+
+    padding: 0 12px;
+
+    background: var(--surface);
+
+    color: var(--secondary);
+
+    font-size: 12px;
+
+    border: 1px solid var(--border);
+
+    border-radius: 9px;
+}
+
+.toolbar-left select:hover {
+    color: var(--text);
+
+    background: var(--hover);
+}
+
+#sort-direction {
+    font-size: 18px;
+
+    background: var(--surface);
+
+    border: 1px solid var(--border);
+
+    width: 36px;
+    height: 36px;
+}
+
+/* ==========================================
+   Track list
+========================================== */
+
+.track-header,
+.track-row {
+    grid-template-columns:
+        28px
+        minmax(130px, 2fr)
+        minmax(70px, 1fr)
+        76px
+        30px
+        48px;
+
+    gap: 11px;
+}
+
+.track-row {
+    position: relative;
+}
+
+.track-row.current::before {
+    content: "";
+
+    position: absolute;
+
+    left: 0;
+    top: 14px;
+    bottom: 14px;
+
+    width: 3px;
+
+    background: var(--accent);
+
+    border-radius: 0 4px 4px 0;
+}
+
+.track-index {
+    display: flex;
+
+    align-items: center;
+    justify-content: center;
+
+    min-width: 0;
+}
+
+.track-row.current .track-index {
+    font-size: 15px;
+}
+
+.track-row:focus-visible {
+    outline: 1px solid var(--accent);
+
+    outline-offset: -1px;
+}
+
+.track-header > :nth-child(5) {
+    text-align: center;
+}
+
+.favorite-button {
+    width: 30px;
+    height: 30px;
+
+    font-family:
+        "Segoe UI Symbol",
+        system-ui,
+        sans-serif;
+
+    font-size: 22px;
+
+    line-height: 1;
+
+    color: var(--muted);
+}
+
+.favorite-button.active {
+    color: var(--accent);
+}
+
+.favorite-button:hover {
+    color: var(--accent);
+
+    background: transparent;
+
+    transform: scale(1.12);
+}
+
+.track-row .favorite-button {
+    justify-self: center;
+}
+
+.current-track .current-info {
+    flex: 1;
+}
+
+.current-track .favorite-button {
+    margin-left: auto;
+}
+
+#open-queue {
+    font-size: 22px;
+}
+
+/* ==========================================
+   Context menu
+========================================== */
+
+.context-menu {
+    position: fixed;
+
+    z-index: 500;
+
+    display: flex;
+    flex-direction: column;
+
+    min-width: 210px;
+
+    max-width: 300px;
+
+    max-height: min(500px, 80vh);
+
+    overflow-y: auto;
+
+    padding: 6px;
+
+    border-radius: 13px;
+
+    background: var(--surface);
+
+    border: 1px solid var(--border);
+
+    box-shadow: 0 14px 40px #0003;
+}
+
+.context-menu button {
+    justify-content: flex-start;
+
+    flex-shrink: 0;
+
+    min-height: 36px;
+
+    padding: 8px 12px;
+
+    text-align: left;
+
+    border-radius: 8px;
+
+    color: var(--text);
+
+    font-size: 13px;
+
+    overflow-wrap: anywhere;
+}
+
+.context-menu button:hover {
+    background: var(--hover);
+}
+
+.context-menu .danger {
+    color: var(--danger);
+}
+
+.context-menu hr {
+    width: 100%;
+
+    border: none;
+
+    border-top: 1px solid var(--border);
+
+    margin: 5px 0;
+}
+
+.menu-label {
+    padding: 8px 12px;
+
+    color: var(--muted);
+
+    font-size: 11px;
+}
+
+/* ==========================================
+   Dialogs
+========================================== */
+
+.modal {
+    width: min(410px, 85vw);
+
+    padding: 25px;
+
+    border: 1px solid var(--border);
+
+    border-radius: 19px;
+
+    background: var(--surface);
+
+    color: var(--text);
+
+    box-shadow: 0 20px 70px #0004;
+}
+
+.modal::backdrop {
+    background: #0007;
+}
+
+.modal h2 {
+    margin-bottom: 13px;
+
+    font-size: 21px;
+
+    letter-spacing: -0.5px;
+}
+
+.modal p {
+    margin-bottom: 16px;
+
+    line-height: 1.5;
+
+    color: var(--secondary);
+
+    font-size: 13px;
+}
+
+.modal input {
+    width: 100%;
+
+    height: 43px;
+
+    padding: 0 13px;
+
+    color: var(--text);
+
+    background: var(--background);
+
+    border: 1px solid var(--border);
+
+    border-radius: 10px;
+}
+
+.modal-actions {
+    display: flex;
+
+    justify-content: flex-end;
+
+    gap: 10px;
+
+    margin-top: 22px;
+}
+
+/* ==========================================
+   Responsive
+========================================== */
+
+@media (max-width: 1100px) {
+    .track-header,
+    .track-row {
+        grid-template-columns:
+            25px
+            minmax(115px, 2fr)
+            minmax(60px, 1fr)
+            62px
+            27px
+            43px;
+
+        padding-left: 9px;
+        padding-right: 9px;
+
+        gap: 8px;
+    }
+
+    .home-grid {
+        grid-template-columns:
+            repeat(4, minmax(0, 1fr));
+    }
+
+    .home-grid .collection-card:nth-child(n+5) {
+        display: none;
+    }
+
+    .hero-artwork {
+        width: 135px;
+        height: 135px;
+    }
+
+    .home-hero {
+        min-height: 185px;
+    }
+
+    .track-main {
+        gap: 10px;
+    }
+
+    .volume-container {
+        gap: 5px;
+    }
+
+    #volume-value {
+        display: none;
+    }
+
+    .sidebar .nav-item {
+        font-size: 12px;
+    }
+}
+
+@media (max-height: 700px) {
+    .library-heading {
+        margin: 16px 0;
+    }
+
+    .library-heading h1 {
+        font-size: 28px;
+    }
+
+    .track-row {
+        min-height: 54px;
+
+        contain-intrinsic-size: auto 54px;
+    }
+
+    .track-artwork {
+        width: 35px;
+        height: 35px;
+    }
+
+    .brand {
+        margin-bottom: 16px;
+    }
+
+    .sidebar .nav-item {
+        height: 35px;
+    }
+}
