@@ -1,273 +1,178 @@
 import { api } from "./api.js";
+import { hashString } from "./utils.js";
 
-import { icon } from "./icons.js";
-
+const MAX_CACHE = 400;
+const MAX_ACTIVE = 4;
 const cache = new Map();
-
 const pending = new Map();
-
-const jobs = [];
-
-const MAX_CACHE = 160;
-
-const MAX_PARALLEL = 3;
-
+const queue = [];
 let active = 0;
+let observer = null;
 
-let revision = 0;
-
-function makeColor(seed) {
-    let hash = 0;
-
-    for (const character of String(seed)) {
-        hash = (
-            (hash << 5)
-            - hash
-            + character.charCodeAt(0)
-        ) | 0;
-    }
-
-    return Math.abs(hash) % 360;
+function cacheKey(id, large) {
+  return `${id}:${large ? "lg" : "sm"}`;
 }
 
-function remember(key, value) {
-    if (cache.has(key)) {
-        cache.delete(key);
-    }
-
-    cache.set(key, value);
-
-    while (cache.size > MAX_CACHE) {
-        const first = cache.keys().next().value;
-
-        cache.delete(first);
-    }
+function seedForTrack(track) {
+  if (!track) return "MyMusicVault";
+  return `${track.artist || ""}|${track.album || ""}|${track.title || ""}|${track.filename || ""}|${track.id ?? ""}`;
 }
 
-function processJobs() {
-    while (
-        active < MAX_PARALLEL &&
-        jobs.length > 0
-    ) {
-        const job = jobs.shift();
-
-        if (job.revision !== revision) {
-            job.resolve(null);
-
-            continue;
-        }
-
-        active++;
-
-        api.artwork.get(
-            job.id,
-            job.large
-        )
-            .then(value => {
-                if (job.revision === revision) {
-                    remember(job.key, value);
-                }
-
-                job.resolve(value);
-            })
-            .catch(error => {
-                console.warn(
-                    "Artwork error:",
-                    error
-                );
-
-                job.resolve(null);
-            })
-            .finally(() => {
-                active--;
-
-                pending.delete(job.key);
-
-                processJobs();
-            });
-    }
+export function applySeedGradient(element, seed) {
+  if (!element) return;
+  const hash = hashString(String(seed ?? "MyMusicVault"));
+  const hue = hash % 360;
+  const hue2 = (hue + 46 + (hash % 62)) % 360;
+  element.style.setProperty("--ph1", `hsl(${hue} 40% 24%)`);
+  element.style.setProperty("--ph2", `hsl(${hue2} 48% 9%)`);
 }
 
-function getArtwork(id, large) {
-    const key = `${revision}:${id}:${large}`;
-
-    if (cache.has(key)) {
-        const cached = cache.get(key);
-
-        remember(key, cached);
-
-        return Promise.resolve(cached);
-    }
-
-    if (pending.has(key)) {
-        return pending.get(key);
-    }
-
-    const promise = new Promise(resolve => {
-        jobs.push({
-            key,
-
-            id,
-
-            large,
-
-            resolve,
-
-            revision
-        });
-    });
-
-    pending.set(key, promise);
-
-    processJobs();
-
-    return promise;
+function trimCache() {
+  while (cache.size > MAX_CACHE) {
+    const oldest = cache.keys().next().value;
+    cache.delete(oldest);
+  }
 }
 
-async function load(element) {
-    const id = Number(element.dataset.artworkId);
-
-    const large =
-        element.dataset.large === "true";
-
-    const token = element.dataset.artworkToken;
-
-    if (!id || !element.isConnected) {
-        return;
-    }
-
-    const image = await getArtwork(
-        id,
-        large
-    );
-
-    if (
-        !image ||
-        !element.isConnected ||
-        element.dataset.artworkToken !== token
-    ) {
-        return;
-    }
-
-    const img = new Image();
-
-    img.alt = "";
-
-    img.decoding = "async";
-
-    img.onload = () => {
-        if (element.dataset.artworkToken === token) {
-            element.classList.add("has-image");
-        }
-    };
-
-    img.src = image;
-
-    element.append(img);
+async function fetchArtwork(id, large) {
+  try {
+    const value = await api.artwork.get(id, large);
+    return typeof value === "string" && value.length > 0 ? value : null;
+  } catch (error) {
+    console.warn("Artwork load failed", error);
+    return null;
+  }
 }
 
-const observer = new IntersectionObserver(
-    entries => {
-        for (const entry of entries) {
-            if (!entry.isIntersecting) {
-                continue;
-            }
+function pump() {
+  while (active < MAX_ACTIVE && queue.length) {
+    const job = queue.shift();
+    active += 1;
+    fetchArtwork(job.id, job.large)
+      .then((value) => {
+        cache.set(job.key, value);
+        trimCache();
+        pending.delete(job.key);
+        job.resolve(value);
+      })
+      .finally(() => {
+        active -= 1;
+        pump();
+      });
+  }
+}
 
-            observer.unobserve(entry.target);
+function schedule(id, large) {
+  const key = cacheKey(id, large);
+  if (cache.has(key)) return Promise.resolve(cache.get(key));
+  if (pending.has(key)) return pending.get(key);
+  const promise = new Promise((resolve) => {
+    queue.push({ key, id, large, resolve });
+    pump();
+  });
+  pending.set(key, promise);
+  return promise;
+}
 
-            load(entry.target);
-        }
-    },
+function applyArtwork(element, track, value) {
+  if (!element) return;
+  applySeedGradient(element, seedForTrack(track));
+  if (value) {
+    element.style.backgroundImage = `url("${value}")`;
+    element.classList.add("has-art");
+  } else {
+    element.style.backgroundImage = "";
+    element.classList.remove("has-art");
+  }
+}
 
-    {
-        root: null,
+export async function loadArtwork(element, track, large = false) {
+  if (!element) return;
+  element.classList.add("artwork");
+  applySeedGradient(element, seedForTrack(track));
+  if (!track || track.id === undefined || track.id === null) {
+    element.style.backgroundImage = "";
+    element.classList.remove("has-art");
+    return;
+  }
+  const key = cacheKey(track.id, large);
+  if (cache.has(key)) {
+    const cached = cache.get(key);
+    if (cached) applyArtwork(element, track, cached);
+    else applyArtwork(element, track, null);
+    return;
+  }
+  const value = await schedule(track.id, large);
+  applyArtwork(element, track, value);
+}
 
-        rootMargin: "150px"
+export function prepareArtwork(element, track, large = false) {
+  if (!element) return;
+  element.classList.add("artwork");
+  element.__artTrack = track || null;
+  delete element.dataset.artObserved;
+  applySeedGradient(element, seedForTrack(track));
+  if (!track || track.id === undefined || track.id === null) {
+    delete element.dataset.artworkId;
+    delete element.dataset.artworkLarge;
+    delete element.dataset.artPending;
+    element.classList.remove("has-art");
+    return;
+  }
+  element.dataset.artworkId = String(track.id);
+  element.dataset.artworkLarge = large ? "1" : "0";
+  element.dataset.artPending = "1";
+}
+
+function getObserver() {
+  if (observer) return observer;
+  if (typeof IntersectionObserver === "undefined") return null;
+  observer = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      const element = entry.target;
+      observer.unobserve(element);
+      if (element.dataset.artPending !== "1") continue;
+      delete element.dataset.artPending;
+      const track = element.__artTrack;
+      if (!track) continue;
+      loadArtwork(element, track, element.dataset.artworkLarge === "1");
     }
-);
+  }, { rootMargin: "160px", threshold: 0.01 });
+  return observer;
+}
 
-let tokenCounter = 0;
+export function bindArtwork(root = document) {
+  const scope = root && typeof root.querySelectorAll === "function" ? root : document;
+  const candidates = [];
+  if (scope.matches && scope.matches('[data-art-pending="1"]')) candidates.push(scope);
+  scope.querySelectorAll('[data-art-pending="1"]').forEach((node) => candidates.push(node));
+  if (!candidates.length) return;
 
-export function setArtwork(
-    element,
-    track,
-    large = false
-) {
-    observer.unobserve(element);
-
-    const seed = track
-        ? track.album || track.artist || track.title
-        : "MyMusicVault";
-
-    const hue = makeColor(seed);
-
-    element.classList.add("artwork");
-
-    element.classList.remove("has-image");
-
-    element.style.setProperty(
-        "--cover-start",
-        `hsl(${hue} 42% 44%)`
-    );
-
-    element.style.setProperty(
-        "--cover-end",
-        `hsl(${(hue + 38) % 360} 38% 22%)`
-    );
-
-    element.innerHTML = icon("music");
-
-    element.dataset.artworkToken =
-        String(++tokenCounter);
-
-    if (!track) {
-        delete element.dataset.artworkId;
-
-        return;
+  const obs = getObserver();
+  if (obs) {
+    for (const element of candidates) {
+      if (element.dataset.artObserved === "1") continue;
+      element.dataset.artObserved = "1";
+      obs.observe(element);
     }
+    return;
+  }
 
-    element.dataset.artworkId = String(track.id);
-
-    element.dataset.large = String(large);
-
-    observer.observe(element);
-}
-
-export function createArtwork(
-    track,
-    className,
-    large = false
-) {
-    const element = document.createElement("div");
-
-    element.className = className;
-
-    setArtwork(
-        element,
-        track,
-        large
-    );
-
-    return element;
-}
-
-export function releaseArtwork(container) {
-    container.querySelectorAll("[data-artwork-id]")
-        .forEach(element => {
-            observer.unobserve(element);
-
-            delete element.dataset.artworkToken;
-        });
-}
-
-export function invalidateArtwork() {
-    revision++;
-
-    cache.clear();
-
-    pending.clear();
-
-    while (jobs.length > 0) {
-        jobs.shift().resolve(null);
+  for (const element of candidates) {
+    delete element.dataset.artPending;
+    if (element.__artTrack) {
+      loadArtwork(element, element.__artTrack, element.dataset.artworkLarge === "1");
     }
+  }
 }
+
+export function clearArtworkCache() {
+  cache.clear();
+}
+
+export const artwork = {
+  load: loadArtwork,
+  prepare: prepareArtwork,
+  clearCache: clearArtworkCache,
+};

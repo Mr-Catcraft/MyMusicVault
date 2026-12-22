@@ -1,6 +1,7 @@
 mod artwork;
 mod database;
 mod library;
+mod metadata;
 mod models;
 mod mpv;
 mod player;
@@ -11,7 +12,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::{
     mpsc::{self, Sender},
-    Arc, RwLock,
+    Arc, Mutex, RwLock,
 };
 use std::time::Duration;
 
@@ -19,12 +20,20 @@ use tauri::{Manager, State, WindowEvent};
 
 use artwork::{ArtworkIndex, ArtworkService};
 use database::Database;
+use metadata::{MetadataDocument, MetadataRequest, MetadataResult};
 use models::PlayerCommand;
 
 struct AppState {
     player: Sender<PlayerCommand>,
     refresh: Sender<()>,
     directory: PathBuf,
+}
+
+struct MetadataService {
+    index: ArtworkIndex,
+    directory: PathBuf,
+    backups: PathBuf,
+    write_lock: Arc<Mutex<()>>,
 }
 
 #[cfg(target_os = "linux")]
@@ -51,6 +60,17 @@ fn configure_audio_locale() -> Result<(), String> {
 #[cfg(not(target_os = "linux"))]
 fn configure_audio_locale() -> Result<(), String> {
     Ok(())
+}
+
+fn resolve_track(index: &ArtworkIndex, id: u64) -> Result<PathBuf, String> {
+    let index = index
+        .read()
+        .map_err(|_| "Track index is unavailable".to_string())?;
+
+    index
+        .get(&id)
+        .cloned()
+        .ok_or_else(|| "The selected track is no longer available".to_string())
 }
 
 #[tauri::command]
@@ -113,31 +133,99 @@ async fn get_artwork(
     .map_err(|error| error.to_string())?
 }
 
+#[tauri::command]
+async fn read_track_metadata(
+    id: u64,
+    state: State<'_, MetadataService>,
+) -> Result<MetadataDocument, String> {
+    let path = resolve_track(&state.index, id)?;
+
+    let directory = state.directory.clone();
+
+    tauri::async_runtime::spawn_blocking(move || metadata::read_metadata(id, &path, &directory))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn write_track_metadata(
+    request: MetadataRequest,
+    metadata_service: State<'_, MetadataService>,
+    app_state: State<'_, AppState>,
+) -> Result<MetadataResult, String> {
+    let path = resolve_track(&metadata_service.index, request.id)?;
+
+    let directory = metadata_service.directory.clone();
+
+    let backups = metadata_service.backups.clone();
+
+    let write_lock = metadata_service.write_lock.clone();
+
+    let refresh = app_state.refresh.clone();
+
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        let _guard = write_lock
+            .lock()
+            .map_err(|_| "Metadata editor is unavailable".to_string())?;
+
+        metadata::write_metadata(request, &path, &directory, &backups)
+    })
+    .await
+    .map_err(|error| error.to_string())??;
+
+    let _ = refresh.send(());
+
+    Ok(result)
+}
+
+#[tauri::command]
+fn open_metadata_backups(state: State<'_, MetadataService>) -> Result<(), String> {
+    fs::create_dir_all(&state.backups).map_err(|error| error.to_string())?;
+
+    open::that(&state.backups).map_err(|error| error.to_string())
+}
+
 pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
             configure_audio_locale().map_err(std::io::Error::other)?;
 
             let music_directory = library::music_directory().map_err(std::io::Error::other)?;
+
             let app_data_directory = app.path().app_data_dir()?;
+
             let cache_directory = app.path().app_cache_dir()?;
 
             fs::create_dir_all(&app_data_directory)?;
+
             fs::create_dir_all(&cache_directory)?;
 
             let artwork_directory = cache_directory.join("covers");
 
             fs::create_dir_all(&artwork_directory)?;
 
+            let backup_directory = app_data_directory.join("metadata-backups");
+
             let database_path = app_data_directory.join("library.db");
+
             let database = Database::open(&database_path).map_err(std::io::Error::other)?;
+
             let artwork_index: ArtworkIndex = Arc::new(RwLock::new(HashMap::new()));
-            let artwork_service = ArtworkService {
+
+            app.manage(ArtworkService {
                 index: artwork_index.clone(),
                 directory: artwork_directory,
-            };
+            });
 
-            app.manage(artwork_service);
+            app.manage(MetadataService {
+                index: artwork_index.clone(),
+
+                directory: music_directory.clone(),
+
+                backups: backup_directory,
+
+                write_lock: Arc::new(Mutex::new(())),
+            });
 
             let player = player::start_player(app.handle().clone(), database, artwork_index);
 
@@ -168,7 +256,10 @@ pub fn run() {
             refresh_library,
             get_music_directory,
             open_music_directory,
-            get_artwork
+            get_artwork,
+            read_track_metadata,
+            write_track_metadata,
+            open_metadata_backups
         ])
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { .. } = event {
