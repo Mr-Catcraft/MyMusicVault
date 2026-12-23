@@ -1,6 +1,6 @@
 [package]
 name = "mymusicvault"
-version = "2.1.0"
+version = "2.2.1"
 description = "An offline-first desktop music player for your personal music collection"
 authors = ["Mr_Catcraft"]
 license = "GPL-3.0-or-later"

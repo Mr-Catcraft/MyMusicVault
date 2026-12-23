@@ -21,7 +21,7 @@ export function el(tag, options = {}, children = []) {
   const node = document.createElement(tag);
   if (options.class) node.className = options.class;
   if (options.text !== undefined) node.textContent = String(options.text);
-  if (options.html !== undefined) node.innerHTML = options.html; // static markup only
+  if (options.html !== undefined) node.innerHTML = options.html;
   if (options.dataset) for (const [key, value] of Object.entries(options.dataset)) node.dataset[key] = value;
   if (options.attrs) for (const [key, value] of Object.entries(options.attrs)) node.setAttribute(key, value);
   if (options.on) for (const [event, handler] of Object.entries(options.on)) node.addEventListener(event, handler);

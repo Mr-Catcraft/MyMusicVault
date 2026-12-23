@@ -53,8 +53,6 @@ img {
   color: var(--accent-fg);
 }
 
-/* Root shell: actual DOM uses .app */
-
 .app,
 #app,
 #app-shell,
@@ -86,8 +84,6 @@ img {
 .sidebar-hidden {
   display: none !important;
 }
-
-/* Titlebar ----------------------------------------------------------------- */
 
 .titlebar {
   grid-area: titlebar;
@@ -165,8 +161,6 @@ img {
   width: 13px;
   height: 13px;
 }
-
-/* Sidebar ------------------------------------------------------------------ */
 
 .sidebar {
   grid-area: sidebar;
@@ -337,8 +331,6 @@ img {
   color: var(--text);
 }
 
-/* Content ------------------------------------------------------------------ */
-
 .content {
   grid-area: content;
   display: flex;
@@ -441,8 +433,6 @@ img {
   padding: 26px 30px 42px;
   scroll-behavior: smooth;
 }
-
-/* Buttons ------------------------------------------------------------------ */
 
 .icon-button,
 .tool-button {
@@ -581,8 +571,6 @@ img {
   color: var(--text-3);
 }
 
-/* Shared ------------------------------------------------------------------- */
-
 .icon {
   display: inline-flex;
   align-items: center;
@@ -649,8 +637,6 @@ img {
   background: var(--line-strong);
   background-clip: padding-box;
 }
-
-/* Responsive / motion ------------------------------------------------------ */
 
 @media (max-width: 980px) {
   .app,

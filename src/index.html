@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="css/views.css">
     <link rel="stylesheet" href="css/player.css">
     <link rel="stylesheet" href="css/overlays.css">
+    <link rel="stylesheet" href="css/experience.css">
   </head>
   <body>
     <div class="app">
@@ -32,10 +33,8 @@
           </button>
         </div>
       </header>
-
       <aside class="sidebar">
         <nav id="main-navigation" class="sidebar-nav"></nav>
-
         <section id="sidebar-playlists-section" class="sidebar-playlists">
           <div class="sidebar-heading">
             <span data-i18n="sidebar.playlists"></span>
@@ -46,7 +45,6 @@
           <div id="sidebar-playlists" class="sidebar-playlist-list"></div>
           <p id="sidebar-playlists-empty" class="sidebar-empty" data-i18n="sidebar.empty"></p>
         </section>
-
         <div class="sidebar-footer">
           <button id="open-folder" class="nav-item" type="button">
             <span class="nav-icon" data-icon="folder"></span>
@@ -55,7 +53,6 @@
           <nav id="secondary-navigation" class="sidebar-nav"></nav>
         </div>
       </aside>
-
       <main class="content">
         <div class="topbar">
           <div class="search-box">
@@ -71,7 +68,6 @@
         </div>
         <section id="workspace" class="workspace"></section>
       </main>
-
       <footer id="player" class="player">
         <div class="player-track">
           <div id="player-artwork" class="player-artwork artwork" aria-hidden="true"></div>
@@ -92,7 +88,6 @@
             </button>
           </div>
         </div>
-
         <div class="player-center">
           <div class="transport">
             <button id="player-shuffle" class="icon-button transport-button" type="button" data-i18n-title="player.shuffle" data-i18n-aria="player.shuffle">
@@ -117,7 +112,6 @@
             <span id="player-duration" class="player-time">0:00</span>
           </div>
         </div>
-
         <div class="player-extras">
           <button id="player-queue" class="icon-button player-tool" type="button" data-i18n-title="player.queue" data-i18n-aria="player.queue">
             <span class="icon" data-icon="queue"></span>
@@ -129,9 +123,7 @@
         </div>
       </footer>
     </div>
-
     <div id="context-menu" class="context-menu" role="menu" hidden></div>
-
     <dialog id="modal" class="modal" aria-labelledby="modal-title">
       <form id="modal-form" class="modal-form">
         <h2 id="modal-title" class="modal-title"></h2>
@@ -144,7 +136,6 @@
         </div>
       </form>
     </dialog>
-
     <dialog id="studio" class="studio">
       <div class="studio-shell">
         <header class="studio-head">
@@ -156,13 +147,11 @@
             <span class="icon" data-icon="close"></span>
           </button>
         </header>
-
         <section id="studio-picker" class="studio-picker">
           <h3 class="studio-subtitle" data-i18n="studio.pick"></h3>
           <input id="studio-search" class="text-input" type="search" autocomplete="off" spellcheck="false" data-i18n-placeholder="studio.search">
           <div id="studio-results" class="studio-results"></div>
         </section>
-
         <section id="studio-editor" class="studio-editor" hidden>
           <div class="studio-left">
             <div id="studio-cover" class="studio-cover artwork" aria-hidden="true"></div>
@@ -172,7 +161,6 @@
               <span id="studio-filename" class="studio-filename">—</span>
             </div>
           </div>
-
           <div class="studio-fields">
             <label class="studio-field">
               <span data-i18n="studio.titleField"></span>
@@ -190,9 +178,7 @@
             <p class="studio-note" data-i18n="studio.note"></p>
           </div>
         </section>
-
         <p id="studio-status" class="studio-status" role="status" hidden></p>
-
         <footer class="studio-foot">
           <button id="studio-backups" class="link-button" type="button" data-i18n="studio.backups"></button>
           <div class="studio-foot-actions">
@@ -202,9 +188,7 @@
         </footer>
       </div>
     </dialog>
-
     <div id="toast" class="toast" role="status" hidden></div>
-
     <script type="module" src="js/main.js"></script>
   </body>
 </html>

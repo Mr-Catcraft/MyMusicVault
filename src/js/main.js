@@ -29,6 +29,7 @@ import {
   updateFavoriteButtons,
 } from './views.js';
 import { openStudio, initStudio } from './studio.js';
+import { initReactive, wakeReactive } from './reactive.js';
 
 const VIEW_KEY = 'mmv-view';
 const THEME_KEY = 'mmv-theme';
@@ -129,9 +130,11 @@ function errorMessage(error) {
 function safely(label, fn) {
   try {
     const result = fn();
+
     if (result && typeof result.catch === 'function') {
       result.catch((error) => console.error(label, error));
     }
+
     return result;
   } catch (error) {
     console.error(label, error);
@@ -156,6 +159,7 @@ function bindClick(target, handler) {
 
     try {
       const result = handler(event);
+
       if (result && typeof result.catch === 'function') {
         result.catch((error) => toast(errorMessage(error), 'error'));
       }
@@ -233,8 +237,9 @@ function navigate(page, detail = null) {
   } catch {}
 
   safely('sidebar', renderSidebar);
-  safely('view', () => renderView());
+  safely('view', () => renderView({ animate: true }));
   updateQueueActive();
+  wakeReactive();
 
   if (safePage === 'home') {
     lastRenderedTrackId = currentTrackId();
@@ -249,13 +254,14 @@ function initialView() {
   };
 }
 
-function refreshAll() {
+function refreshAll(options = {}) {
   safely('i18n', () => applyI18n(document));
   safely('icons', () => applyIcons(document));
   safely('sidebar', renderSidebar);
-  safely('view', () => renderView());
+  safely('view', () => renderView({ animate: options.animate === true }));
   safely('player', () => renderPlayer());
   updateQueueActive();
+  wakeReactive();
 
   if ((state.view?.page || 'home') === 'home') {
     lastRenderedTrackId = currentTrackId();
@@ -444,7 +450,7 @@ async function refreshLibrary() {
     if (Array.isArray(tracks)) {
       setTracks(tracks);
       safely('sidebar', renderSidebar);
-      safely('view', () => renderView());
+      safely('view', () => renderView({ animate: false }));
     }
   } catch (error) {
     toast(errorMessage(error), 'error');
@@ -747,7 +753,7 @@ function commitSearch(value) {
   if (value && page !== 'library') {
     navigate('library');
   } else if (page === 'library') {
-    safely('view', () => renderView());
+    safely('view', () => renderView({ animate: false }));
   }
 }
 
@@ -964,19 +970,7 @@ function handlePlayerEvent(payload) {
   safely('player', () => renderPlayer());
   safely('now-playing', () => updateNowPlaying());
   safely('favorites', () => updateFavoriteButtons());
-
-  const page = state.view?.page || 'home';
-  const id = currentTrackId();
-
-  if (page === 'home') {
-    if (String(id) !== String(lastRenderedTrackId)) {
-      lastRenderedTrackId = id;
-      safely('view', () => renderView());
-    } else {
-      const vinyl = document.querySelector('.home-vinyl');
-      if (vinyl) vinyl.classList.toggle('is-paused', !state.player?.playing);
-    }
-  }
+  wakeReactive();
 }
 
 async function wireEvents() {
@@ -1001,7 +995,7 @@ async function wireEvents() {
   register('library', (payload) => {
     setTracks(Array.isArray(payload) ? payload : []);
     safely('sidebar', renderSidebar);
-    safely('view', () => renderView());
+    safely('view', () => renderView({ animate: false }));
   });
 
   register('collection', (payload) => {
@@ -1012,8 +1006,8 @@ async function wireEvents() {
 
     const page = state.view?.page || 'home';
 
-    if (['favorites', 'playlists', 'playlist', 'history'].includes(page)) {
-      safely('view', () => renderView());
+    if (['favorites', 'playlists', 'playlist', 'history', 'home'].includes(page)) {
+      safely('view', () => renderView({ animate: false }));
     }
   });
 
@@ -1023,7 +1017,7 @@ async function wireEvents() {
     updateQueueActive();
 
     if ((state.view?.page || '') === 'queue') {
-      safely('view', () => renderView());
+      safely('view', () => renderView({ animate: false }));
     }
   });
 
@@ -1047,7 +1041,7 @@ async function refreshInitialState() {
     if (Array.isArray(tracks)) {
       setTracks(tracks);
       safely('sidebar', renderSidebar);
-      safely('view', () => renderView());
+      safely('view', () => renderView({ animate: false }));
     }
   } catch (error) {
     toast(errorMessage(error), 'error');
@@ -1060,6 +1054,8 @@ async function refreshInitialState() {
   } catch (error) {
     console.error('player sync', error);
   }
+
+  wakeReactive();
 }
 
 const ctx = {
@@ -1097,6 +1093,7 @@ async function boot() {
     onError: (message) => toast(message, 'error'),
   }));
   safely('studio', () => initStudio());
+  safely('reactive', () => initReactive());
   safely('sidebar', renderSidebar);
 
   const initial = initialView();

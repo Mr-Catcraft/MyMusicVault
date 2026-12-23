@@ -7,7 +7,6 @@ import {
   artistsList,
   libraryView,
   saveFilter,
-  saveSidebar,
 } from './state.js';
 import { t, getLanguage, setLanguage } from './i18n.js';
 import { el, formatTime, formatLongDuration } from './utils.js';
@@ -54,7 +53,7 @@ const SIDEBAR_KEYS = [
 
 const SIDEBAR_LABELS = {
   home: ['nav.home', 'Home', 'Главная'],
-  library: ['nav.library', 'Library', 'Библиотека'],
+  library: ['nav.library', 'Library', 'Медиатека'],
   albums: ['nav.albums', 'Albums', 'Альбомы'],
   artists: ['nav.artists', 'Artists', 'Исполнители'],
   favorites: ['nav.favorites', 'Favorites', 'Избранное'],
@@ -143,6 +142,7 @@ function actionButton(label, iconName, onClick, variant = 'secondary', disabled 
 
 function pageHeader(title, subtitle, actions = [], leading = null) {
   const actionList = Array.isArray(actions) ? actions : [actions];
+
   return el('header', { class: 'page-head' }, [
     el('div', { class: 'page-heading' }, [
       leading,
@@ -168,6 +168,7 @@ function backButton(page, detail = null) {
 
 function emptyState(iconName, title, text, actions = null) {
   const actionList = Array.isArray(actions) ? actions : (actions ? [actions] : []);
+
   return el('div', { class: 'empty-state' }, [
     el('span', { class: 'empty-icon', html: icon(iconName), attrs: { 'aria-hidden': 'true' } }),
     el('h2', { class: 'empty-title', text: title }),
@@ -206,6 +207,7 @@ function normalizeTracks(list) {
       if (item && typeof item === 'object' && item.id != null) {
         return trackById(item.id) || item;
       }
+
       const id = idOf(item);
       return id != null ? trackById(id) : null;
     })
@@ -242,14 +244,12 @@ function featuredTrack() {
     return trackById(currentId) || state.player.current_track;
   }
 
-  const historyItems = state.collection?.history || [];
-  for (const item of historyItems) {
+  for (const item of state.collection?.history || []) {
     const track = trackById(idOf(item));
     if (track) return track;
   }
 
-  const recentItems = state.collection?.recently_added || [];
-  for (const item of recentItems) {
+  for (const item of state.collection?.recently_added || []) {
     const track = trackById(idOf(item));
     if (track) return track;
   }
@@ -258,24 +258,24 @@ function featuredTrack() {
 }
 
 let viewPopover = null;
+let viewPopoverCleanup = null;
 
 function closeViewPopover() {
-  if (!viewPopover) return;
-  viewPopover.remove();
+  if (viewPopoverCleanup) viewPopoverCleanup();
+  if (viewPopover) viewPopover.remove();
   viewPopover = null;
+  viewPopoverCleanup = null;
 }
 
 function openViewPopover(anchorOrPoint, items) {
   closeViewPopover();
   if (!items?.length) return;
 
-  const menu = el('div', {
-    class: 'view-popover',
-    attrs: { role: 'menu' },
-  });
+  const menu = el('div', { class: 'view-popover', attrs: { role: 'menu' } });
 
   for (const item of items) {
     if (!item) continue;
+
     const button = el('button', {
       class: [
         'view-popover-item',
@@ -286,7 +286,6 @@ function openViewPopover(anchorOrPoint, items) {
       attrs: {
         type: 'button',
         role: 'menuitem',
-        ...(item.disabled ? { disabled: '' } : {}),
       },
       on: {
         click: (event) => {
@@ -306,17 +305,11 @@ function openViewPopover(anchorOrPoint, items) {
     menu.appendChild(button);
   }
 
-  let x = 0;
-  let y = 0;
-
-  if (anchorOrPoint instanceof Element) {
-    const rect = anchorOrPoint.getBoundingClientRect();
-    x = rect.left;
-    y = rect.bottom + 6;
-  } else {
-    x = Number(anchorOrPoint?.x) || 0;
-    y = Number(anchorOrPoint?.y) || 0;
-  }
+  const anchor = anchorOrPoint instanceof Element ? anchorOrPoint : null;
+  let x = anchor ? anchor.getBoundingClientRect().left : Number(anchorOrPoint?.x) || 0;
+  let y = anchor
+    ? anchor.getBoundingClientRect().bottom + 6
+    : Number(anchorOrPoint?.y) || 0;
 
   menu.style.left = `${x}px`;
   menu.style.top = `${y}px`;
@@ -336,19 +329,13 @@ function openViewPopover(anchorOrPoint, items) {
 
   const onPointerDown = (event) => {
     if (menu.contains(event.target)) return;
-    if (anchorOrPoint instanceof Element && anchorOrPoint.contains(event.target)) return;
+    if (anchor && anchor.contains(event.target)) return;
     closeViewPopover();
   };
 
   const onKeyDown = (event) => {
     if (event.key === 'Escape') closeViewPopover();
   };
-
-  setTimeout(() => {
-    if (!viewPopover) return;
-    document.addEventListener('pointerdown', onPointerDown, true);
-    document.addEventListener('keydown', onKeyDown, true);
-  }, 0);
 
   const cleanup = () => {
     document.removeEventListener('pointerdown', onPointerDown, true);
@@ -357,18 +344,16 @@ function openViewPopover(anchorOrPoint, items) {
     window.removeEventListener('resize', cleanup);
   };
 
+  viewPopoverCleanup = cleanup;
+
+  document.addEventListener('pointerdown', onPointerDown, true);
+  document.addEventListener('keydown', onKeyDown, true);
   window.addEventListener('blur', cleanup);
   window.addEventListener('resize', cleanup);
-
-  const originalRemove = menu.remove.bind(menu);
-  menu.remove = () => {
-    cleanup();
-    originalRemove();
-  };
 }
 
 function toggleViewPopover(anchor, items) {
-  if (viewPopover) closeViewPopover();
+  closeViewPopover();
   openViewPopover(anchor, items);
 }
 
@@ -376,6 +361,7 @@ let marqueeFrame = 0;
 
 function scheduleMarqueeMeasure(force = false) {
   if (marqueeFrame) return;
+
   marqueeFrame = requestAnimationFrame(() => {
     marqueeFrame = 0;
     measureAllMarquees(force);
@@ -384,6 +370,7 @@ function scheduleMarqueeMeasure(force = false) {
 
 function measureMarquee(inner, force = false) {
   if (!inner) return;
+
   const wrap = inner.closest('.marquee');
   if (!wrap) return;
 
@@ -428,6 +415,7 @@ function measureAllMarquees(force = false) {
 
 function syncMarqueePlayback() {
   const playing = !!state.player?.playing;
+
   document.querySelectorAll('.player-meta .marquee-inner.is-scrolling').forEach((inner) => {
     inner.classList.toggle('is-paused', !playing);
   });
@@ -461,7 +449,6 @@ function initMarqueeObservers() {
   }
 }
 
-
 function playTrackFromOptions(track, options = {}) {
   const ids = options.playIds?.length ? options.playIds : [track.id];
 
@@ -482,22 +469,11 @@ function openTrackMenuAt(position, track, options = {}) {
     return;
   }
 
-  const favorite = isFavorite(track);
   openViewPopover(position, [
     {
       label: tr('menu.play', 'Play', 'Слушать'),
       icon: 'play',
       action: () => playTrackFromOptions(track, options),
-    },
-    {
-      label: favorite
-        ? tr('menu.unfavorite', 'Remove from favorites', 'Убрать из избранного')
-        : tr('menu.favorite', 'Add to favorites', 'В избранное'),
-      icon: 'heart',
-      action: () => {
-        if (typeof ctx.toggleFavorite === 'function') ctx.toggleFavorite(track.id);
-        else api.favorites.toggle(track.id).catch(() => {});
-      },
     },
   ]);
 }
@@ -524,6 +500,7 @@ function trackRow(track, index, options = {}, favSet = favoriteIdSet()) {
   const openMenu = (event) => {
     event.preventDefault();
     event.stopPropagation();
+
     const rect = event.currentTarget.getBoundingClientRect();
     openTrackMenuAt(
       { x: rect.right - 8, y: rect.bottom + 6 },
@@ -541,7 +518,11 @@ function trackRow(track, index, options = {}, favSet = favoriteIdSet()) {
     on: { click: play },
   }, [
     el('span', { class: 'track-number', text: String(index + 1) }),
-    el('span', { class: 'track-play-icon', html: icon('play'), attrs: { 'aria-hidden': 'true' } }),
+    el('span', {
+      class: 'track-play-icon',
+      html: icon('play'),
+      attrs: { 'aria-hidden': 'true' },
+    }),
     isCurrent ? playingBars() : null,
   ].filter(Boolean));
 
@@ -553,7 +534,10 @@ function trackRow(track, index, options = {}, favSet = favoriteIdSet()) {
 
   const titleButton = el('button', {
     class: 'track-title-button',
-    attrs: { type: 'button', title: track.title || tr('common.untitled', 'Untitled', 'Без названия') },
+    attrs: {
+      type: 'button',
+      title: track.title || tr('common.untitled', 'Untitled', 'Без названия'),
+    },
     on: { click: play },
   }, [
     el('span', {
@@ -617,25 +601,19 @@ function trackRow(track, index, options = {}, favSet = favoriteIdSet()) {
     'track-action',
   );
 
-  const row = el('div', {
+  return el('div', {
     class: [
       'track-row',
       isCurrent ? 'is-current' : '',
       isCurrent && !isPlaying ? 'is-paused' : '',
     ].filter(Boolean).join(' '),
     dataset: { trackId: String(track.id) },
-    attrs: {
-      role: 'row',
-    },
+    attrs: { role: 'row' },
     on: {
       dblclick: play,
       contextmenu: (event) => {
         event.preventDefault();
-        openTrackMenuAt(
-          { x: event.clientX, y: event.clientY },
-          track,
-          options,
-        );
+        openTrackMenuAt({ x: event.clientX, y: event.clientY }, track, options);
       },
     },
   }, [
@@ -653,8 +631,6 @@ function trackRow(track, index, options = {}, favSet = favoriteIdSet()) {
     }),
     el('div', { class: 'track-actions' }, [favoriteButton, moreButton]),
   ]);
-
-  return row;
 }
 
 function renderListHead() {
@@ -704,28 +680,128 @@ function renderTrackList(tracks, options = {}) {
 
 function refreshShell() {
   if (typeof ctx.refreshAll === 'function') {
-    ctx.refreshAll();
+    ctx.refreshAll({ animate: false });
     return;
   }
+
   if (typeof ctx.navigate === 'function') {
     ctx.navigate(currentPage(), currentDetail());
     return;
   }
-  renderView();
+
+  renderView({ animate: false });
+}
+
+function paintHomeVinyl(label, track) {
+  if (!label) return;
+
+  const key = track ? `${track.id}:${track.title || ''}` : 'mymusicvault';
+  if (label.dataset.trackKey === key && label.dataset.painted === '1') return;
+
+  label.dataset.trackKey = key;
+  label.dataset.painted = '1';
+  label.style.backgroundImage = '';
+  label.classList.remove('has-art');
+  delete label.dataset.artworkId;
+  delete label.dataset.artworkLarge;
+  delete label.dataset.artPending;
+
+  if (track) {
+    applySeedGradient(label, key);
+    Promise.resolve(loadArtwork(label, track, true)).catch(() => {});
+  } else {
+    applySeedGradient(label, 'mymusicvault');
+  }
+}
+
+function homeTracks(source, limit = 12) {
+  return normalizeTracks(source || []).slice(0, limit);
+}
+
+function renderHomeCard(track, playIds) {
+  const play = (event) => {
+    event?.stopPropagation?.();
+    playTrackFromOptions(track, { playIds, fullLibrary: false });
+  };
+
+  const openMenu = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    openTrackMenuAt({ x: event.clientX, y: event.clientY }, track, {
+      playIds,
+      fullLibrary: false,
+    });
+  };
+
+  return el('article', {
+    class: 'home-card',
+    attrs: { role: 'button', tabindex: '0' },
+    on: {
+      click: play,
+      contextmenu: openMenu,
+      keydown: (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          play(event);
+        }
+      },
+    },
+  }, [
+    el('div', { class: 'home-card-cover' }, [
+      cover(track, { className: 'home-card-art' }),
+      el('span', {
+        class: 'home-card-play',
+        html: icon('play'),
+        attrs: { 'aria-hidden': 'true' },
+      }),
+    ]),
+    el('div', { class: 'home-card-info' }, [
+      el('span', {
+        class: 'home-card-title',
+        text: track.title || tr('common.untitled', 'Untitled', 'Без названия'),
+      }),
+      el('span', {
+        class: 'home-card-artist',
+        text: trackArtist(track),
+      }),
+    ]),
+  ]);
+}
+
+function renderHomeShelf({ title, tracks, emptyText, seeAll }) {
+  const playIds = tracks.map((track) => track.id);
+
+  return el('section', { class: 'home-shelf' }, [
+    el('header', { class: 'home-shelf-head' }, [
+      el('h2', { class: 'home-shelf-title', text: title }),
+      seeAll
+        ? el('button', {
+            class: 'home-shelf-link',
+            attrs: { type: 'button' },
+            on: { click: seeAll },
+          }, [
+            el('span', { text: tr('common.seeAll', 'See all', 'Все') }),
+            iconEl('next'),
+          ])
+        : null,
+    ].filter(Boolean)),
+    tracks.length
+      ? el('div', { class: 'home-shelf-row' }, tracks.map((track) => renderHomeCard(track, playIds)))
+      : el('div', { class: 'home-shelf-empty' }, [
+          iconEl('music'),
+          el('span', { text: emptyText }),
+        ]),
+  ]);
 }
 
 function renderHome() {
+  const library = state.tracks || [];
+  const allIds = library.map((track) => track.id);
   const featured = featuredTrack();
   const playing = !!state.player?.playing;
 
   const label = el('div', { class: 'home-vinyl-label artwork round' });
-
-  if (featured) {
-    applySeedGradient(label, `${featured.id}:${featured.title || ''}`);
-    Promise.resolve(loadArtwork(label, featured, true)).catch(() => {});
-  } else {
-    applySeedGradient(label, 'mymusicvault');
-  }
+  paintHomeVinyl(label, featured);
 
   const vinylClass = [
     'home-vinyl',
@@ -739,11 +815,11 @@ function renderHome() {
   }, [label]);
 
   const slogan = el('h1', { class: 'home-slogan' }, [
-    el('span', { text: t('home.slogan1') }),
-    el('em', { text: t('home.slogan2') }),
+    el('span', { class: 'home-slogan-line', text: t('home.slogan1') }),
+    el('em', { class: 'home-slogan-line', text: t('home.slogan2') }),
   ]);
 
-  const totalDuration = (state.tracks || []).reduce(
+  const totalDuration = library.reduce(
     (sum, track) => sum + (Number(track.duration) || 0),
     0,
   );
@@ -754,7 +830,7 @@ function renderHome() {
   ]);
 
   const stats = el('div', { class: 'home-stats' }, [
-    stat((state.tracks || []).length, t('home.statTracks')),
+    stat(library.length, t('home.statTracks')),
     stat(albumsList().length, t('home.statAlbums')),
     stat(
       formatLongDuration(totalDuration, t('unit.h'), t('unit.m')),
@@ -762,51 +838,121 @@ function renderHome() {
     ),
   ]);
 
-  const lang = getLanguage();
-
-  const langButton = (code, text) => el('button', {
-    class: `language-button${lang === code ? ' is-active' : ''}`,
-    text,
-    attrs: {
-      type: 'button',
-      'aria-pressed': String(lang === code),
-      title: t(`language.${code}`),
-    },
-    on: {
-      click: () => {
-        if (getLanguage() === code) return;
-        setLanguage(code);
-        refreshShell();
+  const heroActions = el('div', { class: 'home-hero-actions' }, [
+    actionButton(
+      tr('common.playAll', 'Play all', 'Слушать всё'),
+      'play',
+      () => {
+        if (!allIds.length) return;
+        invoke('playTracks', allIds, allIds[0], true);
       },
-    },
-  });
-
-  const languageSwitch = el('div', {
-    class: 'language-switch',
-    attrs: {
-      role: 'group',
-      'aria-label': t('language.switch'),
-    },
-  }, [
-    langButton('en', 'EN'),
-    langButton('ru', 'RU'),
+      'primary',
+      !allIds.length,
+    ),
+    actionButton(
+      tr('common.shuffle', 'Shuffle', 'Перемешать'),
+      'shuffle',
+      () => {
+        if (allIds.length) invoke('shuffleTracks', allIds);
+      },
+      'secondary',
+      !allIds.length,
+    ),
   ]);
+
+  const historyTracks = homeTracks(state.collection?.history || []);
+  const favoriteTracks = homeTracks(state.collection?.favorites || []);
+
+  let recentTracks = homeTracks(
+    Array.isArray(state.collection?.recently_added) && state.collection.recently_added.length
+      ? state.collection.recently_added
+      : library,
+  );
+  if (!recentTracks.length) recentTracks = library.slice(0, 12);
+
+  const shelves = [];
+
+  if (library.length) {
+    shelves.push(renderHomeShelf({
+      title: tr('home.recentlyPlayed', 'Recently played', 'Недавно прослушанные'),
+      tracks: historyTracks,
+      emptyText: tr(
+        'home.recentlyPlayedEmpty',
+        'Nothing played yet. Start with any track.',
+        'Пока ничего не играло. Начни с любого трека.',
+      ),
+      seeAll: () => invoke('navigate', 'history'),
+    }));
+
+    shelves.push(renderHomeShelf({
+      title: tr('favorites.title', 'Favorites', 'Избранное'),
+      tracks: favoriteTracks,
+      emptyText: tr(
+        'home.favoritesEmpty',
+        'Tap the heart on a track to keep it here.',
+        'Нажми на сердечко у трека, чтобы сохранить его здесь.',
+      ),
+      seeAll: () => invoke('navigate', 'favorites'),
+    }));
+
+    shelves.push(renderHomeShelf({
+      title: tr('home.recentlyAdded', 'Recently added', 'Недавно добавленные'),
+      tracks: recentTracks,
+      emptyText: tr(
+        'home.recentlyAddedEmpty',
+        'New tracks will appear here.',
+        'Новые треки появятся здесь.',
+      ),
+      seeAll: () => invoke('navigate', 'library'),
+    }));
+  } else {
+    shelves.push(emptyState(
+      'music',
+      tr('library.emptyTitle', 'No music yet', 'Музыки пока нет'),
+      tr(
+        'library.emptyText',
+        'Add audio files to your Music folder and refresh the library.',
+        'Добавь аудиофайлы в папку Music и обнови библиотеку.',
+      ),
+      [
+        actionButton(
+          tr('common.refresh', 'Refresh', 'Обновить'),
+          'refresh',
+          () => {
+            if (typeof ctx.refreshLibrary === 'function') ctx.refreshLibrary();
+            else api.library.refresh().catch(() => {});
+          },
+          'primary',
+        ),
+        actionButton(
+          tr('sidebar.openFolder', 'Open music folder', 'Открыть папку музыки'),
+          'folder',
+          () => {
+            if (typeof ctx.openFolder === 'function') ctx.openFolder();
+            else api.library.openFolder().catch(() => {});
+          },
+          'secondary',
+        ),
+      ],
+    ));
+  }
 
   return el('section', { class: 'page home-page' }, [
-    el('div', { class: 'home-toolbar' }, [languageSwitch]),
-    el('div', { class: 'home-layout' }, [
-      el('div', { class: 'home-copy' }, [slogan, stats]),
-      el('div', { class: 'home-vinyl-wrap' }, [vinyl]),
+    el('div', { class: 'home-hero' }, [
+      el('div', { class: 'home-hero-copy' }, [slogan, stats, heroActions]),
+      el('div', { class: 'home-hero-stage' }, [
+        el('div', { class: 'home-vinyl-halo', attrs: { 'aria-hidden': 'true' } }),
+        el('div', { class: 'home-vinyl-pulse' }, [vinyl]),
+        el('div', { class: 'home-stage-orbit', attrs: { 'aria-hidden': 'true' } }),
+      ]),
     ]),
+    el('div', { class: 'home-shelves' }, shelves),
   ]);
-}
-
-function rawFilters() {
-  return state.filters || state.library || {};
 }
 
 function currentFilters() {
-  const raw = rawFilters();
+  const raw = state.filters || state.library || {};
+
   return {
     ...raw,
     search: raw.search || '',
@@ -827,17 +973,14 @@ function applyLibraryFilters(patch) {
     if (input) input.value = patch.search || '';
   }
 
-  renderView();
+  renderView({ animate: false });
 }
 
 function sortOptionLabel(value) {
-  return SORT_OPTIONS.find((item) => item.value === value)
-    ? tr(
-        `sort.${value}`,
-        SORT_OPTIONS.find((item) => item.value === value).en,
-        SORT_OPTIONS.find((item) => item.value === value).ru,
-      )
-    : value;
+  const item = SORT_OPTIONS.find((option) => option.value === value);
+  if (!item) return value;
+
+  return tr(`sort.${value}`, item.en, item.ru);
 }
 
 function selectButton(label, onClick) {
@@ -876,49 +1019,21 @@ function renderLibrary() {
       )
     : tr('library.subtitleEmpty', 'Your library is empty', 'Библиотека пуста');
 
-  const actions = [
-    actionButton(
-      tr('common.playAll', 'Play all', 'Слушать всё'),
-      'play',
-      () => {
-        if (!ids.length) return;
-        invoke('playTracks', ids, ids[0], isUnfiltered);
-      },
-      'primary',
-      !hasVisible,
-    ),
-    actionButton(
-      tr('common.shuffle', 'Shuffle', 'Перемешать'),
-      'shuffle',
-      () => {
-        if (ids.length) invoke('shuffleTracks', ids);
-      },
-      'secondary',
-      !hasVisible,
-    ),
-    iconButton(
-      'refresh',
-      tr('common.refresh', 'Refresh', 'Обновить'),
-      () => {
-        if (typeof ctx.refreshLibrary === 'function') ctx.refreshLibrary();
-        else api.library.refresh().catch(() => {});
-      },
-    ),
-  ];
+  const refreshAction = iconButton(
+    'refresh',
+    tr('common.refresh', 'Refresh', 'Обновить'),
+    () => {
+      if (typeof ctx.refreshLibrary === 'function') ctx.refreshLibrary();
+      else api.library.refresh().catch(() => {});
+    },
+  );
 
   if (!hasLibrary) {
     return el('section', { class: 'page library-page' }, [
       pageHeader(
         tr('library.title', 'Library', 'Библиотека'),
         subtitle,
-        [iconButton(
-          'refresh',
-          tr('common.refresh', 'Refresh', 'Обновить'),
-          () => {
-            if (typeof ctx.refreshLibrary === 'function') ctx.refreshLibrary();
-            else api.library.refresh().catch(() => {});
-          },
-        )],
+        [refreshAction],
       ),
       emptyState(
         'music',
@@ -951,6 +1066,29 @@ function renderLibrary() {
       ),
     ]);
   }
+
+  const actions = [
+    actionButton(
+      tr('common.playAll', 'Play all', 'Слушать всё'),
+      'play',
+      () => {
+        if (!ids.length) return;
+        invoke('playTracks', ids, ids[0], isUnfiltered);
+      },
+      'primary',
+      !hasVisible,
+    ),
+    actionButton(
+      tr('common.shuffle', 'Shuffle', 'Перемешать'),
+      'shuffle',
+      () => {
+        if (ids.length) invoke('shuffleTracks', ids);
+      },
+      'secondary',
+      !hasVisible,
+    ),
+    refreshAction,
+  ];
 
   const toolbar = el('div', { class: 'library-toolbar' }, [
     el('div', { class: 'toolbar-group' }, [
@@ -1059,7 +1197,7 @@ function renderAlbumCard(album) {
 
   const open = () => invoke('navigate', 'album', albumKey(album));
 
-  const card = el('article', {
+  return el('article', {
     class: 'collection-card album-card',
     attrs: { role: 'button', tabindex: '0' },
     on: {
@@ -1106,8 +1244,6 @@ function renderAlbumCard(album) {
       }),
     ]),
   ]);
-
-  return card;
 }
 
 function renderAlbums() {
@@ -1155,6 +1291,7 @@ function renderArtistCard(artist) {
   const name = artistName(artist);
   const tracks = artistTracks(artist);
   const ids = tracks.map((track) => track.id);
+
   const albums = new Set(tracks.map((track) => albumKey({
     album: track.album || '',
     artist: track.artist || '',
@@ -1293,8 +1430,7 @@ function renderFavorites() {
 }
 
 function renderQueue() {
-  const queueIds = state.queue?.tracks || [];
-  const tracks = normalizeTracks(queueIds);
+  const tracks = normalizeTracks(state.queue?.tracks || []);
   const currentId = state.player?.current_track?.id;
 
   const header = pageHeader(
@@ -1345,7 +1481,9 @@ function renderQueue() {
 }
 
 function historyIds() {
-  return (state.collection?.history || []).map((item) => idOf(item)).filter((id) => id != null);
+  return (state.collection?.history || [])
+    .map((item) => idOf(item))
+    .filter((id) => id != null);
 }
 
 function renderHistory() {
@@ -1490,7 +1628,10 @@ function renderPlaylistCard(playlist) {
       }, [iconEl('more')]),
     ].filter(Boolean)),
     el('div', { class: 'collection-card-body' }, [
-      el('span', { class: 'collection-card-title', text: playlist.name || tr('playlists.untitled', 'Untitled playlist', 'Без названия') }),
+      el('span', {
+        class: 'collection-card-title',
+        text: playlist.name || tr('playlists.untitled', 'Untitled playlist', 'Без названия'),
+      }),
       el('span', {
         class: 'collection-card-meta',
         text: tr(
@@ -1573,11 +1714,7 @@ function renderPlaylistDetail(detail) {
       emptyState(
         'playlist',
         tr('playlists.notFound', 'Playlist not found', 'Плейлист не найден'),
-        tr(
-          'playlists.notFoundText',
-          'It may have been deleted.',
-          'Возможно, он был удалён.',
-        ),
+        tr('playlists.notFoundText', 'It may have been deleted.', 'Возможно, он был удалён.'),
       ),
     ]);
   }
@@ -1593,8 +1730,14 @@ function renderPlaylistDetail(detail) {
         : el('span', { class: 'collection-placeholder', html: icon('playlist') }),
     ]),
     el('div', { class: 'detail-info' }, [
-      el('span', { class: 'detail-eyebrow', text: tr('playlists.eyebrow', 'Playlist', 'Плейлист') }),
-      el('h1', { class: 'detail-title', text: playlist.name || tr('playlists.untitled', 'Untitled playlist', 'Без названия') }),
+      el('span', {
+        class: 'detail-eyebrow',
+        text: tr('playlists.eyebrow', 'Playlist', 'Плейлист'),
+      }),
+      el('h1', {
+        class: 'detail-title',
+        text: playlist.name || tr('playlists.untitled', 'Untitled playlist', 'Без названия'),
+      }),
       el('p', {
         class: 'detail-meta',
         text: tr(
@@ -1635,6 +1778,7 @@ function renderPlaylistDetail(detail) {
   ]);
 
   let body;
+
   if (!tracks.length) {
     body = emptyState(
       'music',
@@ -1666,9 +1810,11 @@ function renderPlaylistDetail(detail) {
 
 function findAlbum(detail) {
   const albums = albumsList();
+
   if (detail && typeof detail === 'object') {
     return albums.find((album) => albumKey(album) === albumKey(detail)) || detail;
   }
+
   return albums.find((album) => albumKey(album) === String(detail)) || null;
 }
 
@@ -1686,7 +1832,11 @@ function renderAlbumDetail(detail) {
       emptyState(
         'albums',
         tr('albums.notFound', 'Album not found', 'Альбом не найден'),
-        tr('albums.notFoundText', 'It may no longer exist in the library.', 'Возможно, его больше нет в библиотеке.'),
+        tr(
+          'albums.notFoundText',
+          'It may no longer exist in the library.',
+          'Возможно, его больше нет в библиотеке.',
+        ),
       ),
     ]);
   }
@@ -1703,7 +1853,10 @@ function renderAlbumDetail(detail) {
         : el('span', { class: 'collection-placeholder', html: icon('albums') }),
     ]),
     el('div', { class: 'detail-info' }, [
-      el('span', { class: 'detail-eyebrow', text: tr('albums.eyebrow', 'Album', 'Альбом') }),
+      el('span', {
+        class: 'detail-eyebrow',
+        text: tr('albums.eyebrow', 'Album', 'Альбом'),
+      }),
       el('h1', { class: 'detail-title', text: albumTitle(album) }),
       el('button', {
         class: 'detail-artist detail-link',
@@ -1751,7 +1904,11 @@ function renderAlbumDetail(detail) {
       : emptyState(
           'albums',
           tr('albums.emptyTitle', 'Album is empty', 'Альбом пуст'),
-          tr('albums.emptyText', 'No tracks were found for this album.', 'Для этого альбома не найдено треков.'),
+          tr(
+            'albums.emptyText',
+            'No tracks were found for this album.',
+            'Для этого альбома не найдено треков.',
+          ),
         ),
   ]);
 }
@@ -1776,7 +1933,11 @@ function renderArtistDetail(detail) {
       emptyState(
         'artists',
         tr('artists.notFound', 'Artist not found', 'Исполнитель не найден'),
-        tr('artists.notFoundText', 'It may no longer exist in the library.', 'Возможно, его больше нет в библиотеке.'),
+        tr(
+          'artists.notFoundText',
+          'It may no longer exist in the library.',
+          'Возможно, его больше нет в библиотеке.',
+        ),
       ),
     ]);
   }
@@ -1796,7 +1957,10 @@ function renderArtistDetail(detail) {
   const hero = el('div', { class: 'detail-head' }, [
     avatar,
     el('div', { class: 'detail-info' }, [
-      el('span', { class: 'detail-eyebrow', text: tr('artists.eyebrow', 'Artist', 'Исполнитель') }),
+      el('span', {
+        class: 'detail-eyebrow',
+        text: tr('artists.eyebrow', 'Artist', 'Исполнитель'),
+      }),
       el('h1', { class: 'detail-title', text: name }),
       el('p', {
         class: 'detail-meta',
@@ -1850,6 +2014,7 @@ function renderArtistDetail(detail) {
 
 function selectTheme(themeId) {
   document.documentElement.dataset.theme = themeId;
+
   try {
     localStorage.setItem('mmv-theme', themeId);
   } catch {}
@@ -1871,6 +2036,19 @@ function settingsSection(title, content, description = '') {
   ]);
 }
 
+function saveSidebarPreference(key, value) {
+  const next = {
+    ...(state.sidebar || {}),
+    [key]: !!value,
+  };
+
+  state.sidebar = next;
+
+  try {
+    localStorage.setItem('mmv-sidebar-preferences', JSON.stringify(next));
+  } catch {}
+}
+
 function renderSettings() {
   const activeTheme = document.documentElement.dataset.theme || 'vault-carbon';
   const language = getLanguage();
@@ -1878,6 +2056,7 @@ function renderSettings() {
 
   const themeGrid = el('div', { class: 'theme-grid' }, THEMES.map((theme) => {
     const active = theme.id === activeTheme;
+
     return el('button', {
       class: `theme-card${active ? ' is-active' : ''}`,
       dataset: { themeId: theme.id },
@@ -1938,32 +2117,26 @@ function renderSettings() {
   const sidebarRows = SIDEBAR_KEYS.map((key) => {
     const checked = sidebarPrefs[key] !== false;
     const [i18nKey, en, ru] = SIDEBAR_LABELS[key];
-    const label = tr(i18nKey, en, ru);
+    const labelText = tr(i18nKey, en, ru);
 
-    const input = el('input', {
-      attrs: {
-        type: 'checkbox',
-        ...(checked ? { checked: '' } : {}),
-      },
-      on: {
-        change: (event) => {
-          const next = {
-            ...(state.sidebar || {}),
-            [key]: event.target.checked,
-          };
-          saveSidebar(next);
-          refreshShell();
-        },
-      },
-    });
+    const input = document.createElement('input');
+    input.type = 'checkbox';
     input.checked = checked;
+    input.setAttribute('aria-label', labelText);
+
+    input.addEventListener('change', () => {
+      saveSidebarPreference(key, input.checked);
+      refreshShell();
+    });
+
+    const toggle = el('span', { class: 'toggle' }, [
+      input,
+      el('span', { class: 'toggle-track', attrs: { 'aria-hidden': 'true' } }),
+    ]);
 
     return el('label', { class: 'setting-row sidebar-toggle-row' }, [
-      el('span', { class: 'setting-row-label', text: label }),
-      el('span', { class: 'toggle' }, [
-        input,
-        el('span', { class: 'toggle-track', attrs: { 'aria-hidden': 'true' } }),
-      ]),
+      el('span', { class: 'setting-row-label', text: labelText }),
+      toggle,
     ]);
   });
 
@@ -2106,11 +2279,16 @@ function renderCurrentPage() {
   }
 }
 
-export function renderView() {
+export function renderView(options = {}) {
   closeViewPopover();
 
+  const animate = options.animate !== false;
   const node = renderCurrentPage();
   const workspace = document.getElementById('workspace');
+
+  if (node && !animate) {
+    node.classList.add('page--instant');
+  }
 
   if (workspace) {
     workspace.replaceChildren(node);
@@ -2132,6 +2310,18 @@ export function updateNowPlaying() {
     row.classList.toggle('is-current', current);
     row.classList.toggle('is-paused', current && !playing);
   });
+
+  const label = document.querySelector('.home-vinyl-label');
+  if (label) {
+    paintHomeVinyl(label, featuredTrack());
+  }
+
+  const vinyl = document.querySelector('.home-vinyl');
+  if (vinyl) {
+    const featured = featuredTrack();
+    vinyl.classList.toggle('is-spinning', !!featured);
+    vinyl.classList.toggle('is-paused', !!featured && !playing);
+  }
 
   syncMarqueePlayback();
 }

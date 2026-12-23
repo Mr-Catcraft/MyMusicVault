@@ -502,7 +502,6 @@ export function getLanguage() {
   try {
     stored = localStorage.getItem(LANGUAGE_KEY);
   } catch {
-    // localStorage unavailable
   }
   if (stored && translations[stored]) return stored;
   return 'en';
@@ -562,7 +561,6 @@ export function setLanguage(lang) {
   try {
     localStorage.setItem(LANGUAGE_KEY, lang);
   } catch {
-    // ignore
   }
   document.documentElement.lang = lang;
   applyI18n(document);
